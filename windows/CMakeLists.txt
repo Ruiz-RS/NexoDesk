@@ -177,7 +177,7 @@ target_include_directories(NexoDesk PRIVATE host panel installer ../shared)
 target_link_libraries(NexoDesk PRIVATE host comctl32 d2d1 dwrite uiautomationcore)
 
 add_executable(nexodesk-cli host/cli/CliMain.c)
-tv_add_version_rc(nexodesk-cli "NexoDesk CLI" "nexodesk" "nexodesk.app")
+tv_add_version_rc(nexodesk-cli "NexoDesk CLI" "nexodesk" "nexodesk.com")
 target_compile_definitions(nexodesk-cli PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 target_compile_options(nexodesk-cli PRIVATE /GS- /utf-8)
 target_link_options(nexodesk-cli PRIVATE /NODEFAULTLIB /ENTRY:mainCRTStartup /SUBSYSTEM:CONSOLE)

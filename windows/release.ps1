@@ -65,7 +65,7 @@ $stage=Join-Path ([System.IO.Path]::GetTempPath()) ("NexoDesk-stage-" + [System.
 $bundle=Join-Path $stage 'NexoDesk'
 New-Item -ItemType Directory -Force $bundle | Out-Null
 try {
-    $required=@('NexoDesk.exe','nexodesk.app')
+    $required=@('NexoDesk.exe','nexodesk.com')
     foreach($name in $required){
         $src=Join-Path $out $name
         if(!(Test-Path -LiteralPath $src)){ throw "Missing required release file: $src" }
