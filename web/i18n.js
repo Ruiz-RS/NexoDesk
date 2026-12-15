@@ -1455,14 +1455,6 @@ function readStoredLanguage() {
 export function detectBrowserLanguage() {
   const stored = readStoredLanguage();
   if (stored) return stored;
-  if (typeof navigator === 'undefined') return 'es';
-  const list = Array.isArray(navigator.languages) && navigator.languages.length
-    ? navigator.languages
-    : (navigator.language ? [navigator.language] : []);
-  for (const raw of list) {
-    const matched = matchSupportedLanguage(raw);
-    if (matched) return matched;
-  }
   return 'es';
 }
 
