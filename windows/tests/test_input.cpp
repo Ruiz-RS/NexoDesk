@@ -486,12 +486,12 @@ void testLiveSendInput() {
     WNDCLASSW wc{};
     wc.lpfnWndProc = liveWndProc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"TailRemoteInputLiveTest";
+    wc.lpszClassName = L"NexoDeskInputLiveTest";
     RegisterClassW(&wc);
 
     LiveCapture cap;
     HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST, wc.lpszClassName, L"TailRemote Input Live Test",
+        WS_EX_TOPMOST, wc.lpszClassName, L"NexoDesk Input Live Test",
         WS_POPUP | WS_VISIBLE, 40, 40, 240, 120,
         nullptr, nullptr, wc.hInstance, nullptr);
     CHECK(hwnd != nullptr);

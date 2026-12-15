@@ -531,7 +531,7 @@ void startUpdateInstall() {
                     if (sawInstalling) {
                         result->ok = true;
                     } else {
-                        result->error = "Lost connection to TailRemote host during update.";
+                        result->error = "Lost connection to NexoDesk host during update.";
                     }
                     break;
                 }

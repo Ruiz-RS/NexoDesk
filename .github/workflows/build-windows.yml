@@ -64,22 +64,22 @@ jobs:
             $version = $Matches[1]
           } else {
             $cmake = Get-Content -LiteralPath 'windows/CMakeLists.txt' -Raw
-            if ($cmake -match 'set\(TAILREMOTE_VERSION\s+"([^"]+)"') {
+            if ($cmake -match 'set\(NEXODESK_VERSION\s+"([^"]+)"') {
               $version = $Matches[1] -replace '^[vV]', ''
             } else {
               $version = '1.1.0'
             }
           }
           "version=$version" >> $env:GITHUB_OUTPUT
-          "cache=$env:RUNNER_TEMP\TailRemoteBuild" >> $env:GITHUB_OUTPUT
+          "cache=$env:RUNNER_TEMP\NexoDeskBuild" >> $env:GITHUB_OUTPUT
 
       - name: Build unsigned Windows x64 binaries and tests
         id: build
         shell: pwsh
         run: |
           $out = (& ./windows/build.ps1 -Architecture x64 -Version "${{ steps.meta.outputs.version }}" -Cache "${{ steps.meta.outputs.cache }}" -UnitTests -HttpTests | Select-Object -Last 1)
-          if (-not (Test-Path -LiteralPath (Join-Path $out 'TailRemote.exe'))) {
-            throw "TailRemote.exe not found in $out"
+          if (-not (Test-Path -LiteralPath (Join-Path $out 'NexoDesk.exe'))) {
+            throw "NexoDesk.exe not found in $out"
           }
           "out_dir=$out" >> $env:GITHUB_OUTPUT
           "build_dir=$(Split-Path -Parent $out)" >> $env:GITHUB_OUTPUT
@@ -89,9 +89,9 @@ jobs:
         run: |
           ctest --test-dir "${{ steps.build.outputs.build_dir }}" -C Release --output-on-failure
           if ($LASTEXITCODE -ne 0) { throw 'Windows unit tests failed' }
-          $httpHost = Join-Path "${{ steps.build.outputs.out_dir }}" 'tailremote-http-test.exe'
+          $httpHost = Join-Path "${{ steps.build.outputs.out_dir }}" 'nexodesk-http-test.exe'
           if (-not (Test-Path -LiteralPath $httpHost)) {
-            throw "tailremote-http-test.exe not found at $httpHost"
+            throw "nexodesk-http-test.exe not found at $httpHost"
           }
           python tests/windows/test_http_contract.py --host "$httpHost"
           if ($LASTEXITCODE -ne 0) { throw 'Windows HTTP contract tests failed' }
@@ -106,9 +106,9 @@ jobs:
         with:
           name: windows-x64-unsigned-binaries
           path: |
-            ${{ steps.build.outputs.out_dir }}/TailRemote.exe
-            ${{ steps.build.outputs.out_dir }}/tailremote.com
-            ${{ steps.build.outputs.out_dir }}/TailRemote.Setup.exe
+            ${{ steps.build.outputs.out_dir }}/NexoDesk.exe
+            ${{ steps.build.outputs.out_dir }}/nexodesk.app
+            ${{ steps.build.outputs.out_dir }}/NexoDesk.Setup.exe
             ${{ steps.build.outputs.out_dir }}/LICENSE
             ${{ steps.build.outputs.out_dir }}/THIRD_PARTY_LICENSES.md
           if-no-files-found: error
@@ -118,6 +118,6 @@ jobs:
         with:
           name: windows-x64-unsigned-packages
           path: |
-            dist/TailRemote-${{ steps.meta.outputs.version }}-windows-x64.zip
-            dist/TailRemote-${{ steps.meta.outputs.version }}-windows-x64-setup.exe
+            dist/NexoDesk-${{ steps.meta.outputs.version }}-windows-x64.zip
+            dist/NexoDesk-${{ steps.meta.outputs.version }}-windows-x64-setup.exe
           if-no-files-found: error

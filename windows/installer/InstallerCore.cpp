@@ -34,7 +34,7 @@ bool isElevated() {
 bool isServiceInstalled() {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!scm) return false;
-    SC_HANDLE svc = OpenServiceW(scm, L"TailRemote", SERVICE_QUERY_STATUS);
+    SC_HANDLE svc = OpenServiceW(scm, L"NexoDesk", SERVICE_QUERY_STATUS);
     bool exists = svc != nullptr;
     if (svc) CloseServiceHandle(svc);
     CloseServiceHandle(scm);
@@ -54,7 +54,7 @@ std::wstring defaultInstallDir() {
     for (HKEY root : {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER}) {
         wchar_t buf[MAX_PATH]{};
         DWORD sz = sizeof(buf);
-        if (RegGetValueW(root, L"Software\\TailRemote", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
+        if (RegGetValueW(root, L"Software\\NexoDesk", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
                 ERROR_SUCCESS &&
             wcslen(buf) > 0) {
             return buf;
@@ -62,11 +62,11 @@ std::wstring defaultInstallDir() {
     }
     PWSTR pf = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &pf)) && pf) {
-        auto p = fs::join(pf, L"TailRemote");
+        auto p = fs::join(pf, L"NexoDesk");
         CoTaskMemFree(pf);
         return p;
     }
-    return L"C:\\Program Files\\TailRemote";
+    return L"C:\\Program Files\\NexoDesk";
 }
 
 static std::wstring normalizeDirPath(const std::wstring &p) {
@@ -81,7 +81,7 @@ static bool isRegisteredInstallDir(const std::wstring &candidate) {
     for (HKEY root : {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER}) {
         wchar_t buf[MAX_PATH]{};
         DWORD sz = sizeof(buf);
-        if (RegGetValueW(root, L"Software\\TailRemote", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
+        if (RegGetValueW(root, L"Software\\NexoDesk", L"InstallLocation", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
                 ERROR_SUCCESS &&
             wcslen(buf) > 0) {
             if (_wcsicmp(candNorm.c_str(), normalizeDirPath(buf).c_str()) == 0)
@@ -108,7 +108,7 @@ bool isSafeInstallDir(const std::wstring &dir, std::wstring &errOut) {
     }
     if (fs::isEmptyDir(norm)) return true;
     if (isRegisteredInstallDir(norm)) return true;
-    errOut = L"Selected folder is not empty. Choose an empty folder or the existing TailRemote folder.";
+    errOut = L"Selected folder is not empty. Choose an empty folder or the existing NexoDesk folder.";
     return false;
 }
 
@@ -181,7 +181,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
     PWSTR folder = nullptr;
     if (FAILED(SHGetKnownFolderPath(folderId, 0, nullptr, &folder)) || !folder)
         return;
-    auto linkPath = fs::join(folder, L"TailRemote.lnk");
+    auto linkPath = fs::join(folder, L"NexoDesk.lnk");
     CoTaskMemFree(folder);
 
     ComPtr<IShellLinkW> link;
@@ -189,7 +189,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
         return;
     link->SetPath(targetExe.c_str());
     link->SetWorkingDirectory(fs::parentPath(targetExe).c_str());
-    link->SetDescription(L"TailRemote Remote Desktop");
+    link->SetDescription(L"NexoDesk Remote Desktop");
     link->SetIconLocation(targetExe.c_str(), 0);
     ComPtr<IPersistFile> pf;
     if (SUCCEEDED(link.As(&pf))) {
@@ -200,7 +200,7 @@ static void createShortcutAt(const KNOWNFOLDERID &folderId, const std::wstring &
 static void removeShortcutAt(const KNOWNFOLDERID &folderId) {
     PWSTR folder = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(folderId, 0, nullptr, &folder)) && folder) {
-        fs::removePath(fs::join(folder, L"TailRemote.lnk"));
+        fs::removePath(fs::join(folder, L"NexoDesk.lnk"));
         CoTaskMemFree(folder);
     }
 }
@@ -220,11 +220,11 @@ static void removeShortcuts() {
 }
 
 static void stopRunningInstances() {
-    if (HWND h = FindWindowW(L"TailRemote.NativePanel", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
-    if (HWND h = FindWindowW(L"TailRemoteHost", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
+    if (HWND h = FindWindowW(L"NexoDesk.NativePanel", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
+    if (HWND h = FindWindowW(L"NexoDeskHost", nullptr)) PostMessageW(h, WM_CLOSE, 0, 0);
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (scm) {
-        SC_HANDLE svc = OpenServiceW(scm, L"TailRemote", SERVICE_STOP | SERVICE_QUERY_STATUS);
+        SC_HANDLE svc = OpenServiceW(scm, L"NexoDesk", SERVICE_STOP | SERVICE_QUERY_STATUS);
         if (svc) {
             SERVICE_STATUS st{};
             ControlService(svc, SERVICE_CONTROL_STOP, &st);
@@ -249,8 +249,8 @@ static void stopRunningInstances() {
         if (Process32FirstW(snap, &pe)) {
             do {
                 if (pe.th32ProcessID == selfPid || (gSetupUiPid && pe.th32ProcessID == gSetupUiPid)) continue;
-                if (_wcsicmp(pe.szExeFile, L"TailRemote.Panel.exe") == 0 ||
-                    _wcsicmp(pe.szExeFile, L"TailRemote.exe") == 0) {
+                if (_wcsicmp(pe.szExeFile, L"NexoDesk.Panel.exe") == 0 ||
+                    _wcsicmp(pe.szExeFile, L"NexoDesk.exe") == 0) {
                     if (HANDLE proc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID)) {
                         TerminateProcess(proc, 1);
                         WaitForSingleObject(proc, 3000);
@@ -381,11 +381,11 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         errOut = L"Refusing to install from a symlinked staging directory.";
         return false;
     }
-    if (fs::exists(fs::join(fs::join(sourceRoot, L"TailRemote"), L"TailRemote.exe")))
-        sourceRoot = fs::join(sourceRoot, L"TailRemote");
-    if (hasReparsePoint(sourceRoot) || !fs::exists(fs::join(sourceRoot, L"TailRemote.exe"))) {
+    if (fs::exists(fs::join(fs::join(sourceRoot, L"NexoDesk"), L"NexoDesk.exe")))
+        sourceRoot = fs::join(sourceRoot, L"NexoDesk");
+    if (hasReparsePoint(sourceRoot) || !fs::exists(fs::join(sourceRoot, L"NexoDesk.exe"))) {
         cleanupOwned();
-        errOut = L"Installer payload directory does not contain TailRemote.exe.";
+        errOut = L"Installer payload directory does not contain NexoDesk.exe.";
         return false;
     }
 
@@ -496,7 +496,7 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
         }
     }
 
-    auto hostExe = fs::join(targetDir, L"TailRemote.exe");
+    auto hostExe = fs::join(targetDir, L"NexoDesk.exe");
     tv::ensureFirewallRules(hostExe);
 
     // Start Menu shortcut (always) + optional Desktop shortcut & system PATH
@@ -511,13 +511,13 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
     auto setRegDw = [](HKEY root, const wchar_t *sub, const wchar_t *name, DWORD val) {
         RegSetKeyValueW(root, sub, name, REG_DWORD, &val, sizeof(val));
     };
-    constexpr auto kAppKey = L"Software\\TailRemote";
-    constexpr auto kUninstKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TailRemote";
+    constexpr auto kAppKey = L"Software\\NexoDesk";
+    constexpr auto kUninstKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NexoDesk";
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"InstallLocation", targetDir);
     setRegSz(HKEY_LOCAL_MACHINE, kAppKey, L"Version", gVersion);
-    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayName", L"TailRemote");
+    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayName", L"NexoDesk");
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayVersion", gVersion);
-    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"Publisher", L"TailRemote");
+    setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"Publisher", L"NexoDesk");
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"DisplayIcon", hostExe);
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"InstallLocation", targetDir);
     setRegSz(HKEY_LOCAL_MACHINE, kUninstKey, L"UninstallString",
@@ -547,7 +547,7 @@ bool performInstall(const std::wstring &targetDirStr, bool installService, bool 
 
 bool performUninstall(std::wstring &errOut) {
     std::wstring targetDir = fs::stripTrailingSeparators(fs::normalize(defaultInstallDir()));
-    auto hostExe = fs::join(targetDir, L"TailRemote.exe");
+    auto hostExe = fs::join(targetDir, L"NexoDesk.exe");
     if (fs::exists(hostExe)) {
         runHidden(hostExe, L"\"" + hostExe + L"\" --uninstall-service", 15000);
     }
@@ -556,12 +556,12 @@ bool performUninstall(std::wstring &errOut) {
 
     removeShortcuts();
     updateSystemPath(targetDir, false);
-    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"TailRemote");
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\TailRemote");
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TailRemote");
-    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\TailRemote");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"NexoDesk");
+    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\NexoDesk");
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NexoDesk");
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\NexoDesk");
 
-    // Remove only TailRemote-installed files (manifest-driven, never recursive delete of user files)
+    // Remove only NexoDesk-installed files (manifest-driven, never recursive delete of user files)
     if (!targetDir.empty() && fs::isAbsolute(targetDir) && !fs::isRootPath(targetDir) &&
         fs::isDirectory(targetDir)) {
         std::vector<std::wstring> relFiles;
@@ -571,7 +571,7 @@ bool performUninstall(std::wstring &errOut) {
         } else {
             // Fallback for legacy installs predating install-manifest.txt
             relFiles = {
-                L"TailRemote.exe", L"tailremote.com", L"LICENSE", L"THIRD_PARTY_LICENSES.md",
+                L"NexoDesk.exe", L"nexodesk.app", L"LICENSE", L"THIRD_PARTY_LICENSES.md",
                 L"Uninstall.exe", L"install-manifest.txt",
             };
             auto webDir = fs::join(targetDir, L"Web");
@@ -606,7 +606,7 @@ bool performUninstall(std::wstring &errOut) {
         }
 
         // Elevated deferred cleanup: wait for the setup UI (or self) to exit, then delete
-        // TailRemote.exe / legacy Uninstall.exe and remove targetDir only if empty.
+        // NexoDesk.exe / legacy Uninstall.exe and remove targetDir only if empty.
         auto psSingleQuote = [](const std::wstring &s) {
             std::wstring out = L"'";
             for (wchar_t c : s) {

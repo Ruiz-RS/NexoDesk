@@ -99,7 +99,7 @@ void openTroubleshootingDocs() {
     else if (model.language == "fr") path = L"/fr/docs#troubleshooting";
     else if (model.language == "es") path = L"/es/docs#troubleshooting";
     else if (model.language == "pt") path = L"/pt/docs#troubleshooting";
-    std::wstring url = std::wstring(L"https://tailremote.com") + path;
+    std::wstring url = std::wstring(L"https://nexodesk.app") + path;
     openUrl(url);
 }
 
@@ -447,8 +447,8 @@ int runPanel(HINSTANCE instance, std::wstring_view argStr, int show) {
         startupShowVddGuide = true;
 
     std::wstring mutexName = panel::isIsolated()
-        ? (L"Local\\TailRemote.NativePanel." + std::to_wstring(panel::apiPort()))
-        : L"Local\\TailRemote.NativePanel";
+        ? (L"Local\\NexoDesk.NativePanel." + std::to_wstring(panel::apiPort()))
+        : L"Local\\NexoDesk.NativePanel";
     HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName.c_str());
     if (!mutex)
         return 1;

@@ -24,7 +24,7 @@ using Microsoft::WRL::ComPtr;
 namespace i18n = tv::i18n;
 using namespace installer;
 
-constexpr wchar_t kClassName[] = L"TailRemote.SetupWindow";
+constexpr wchar_t kClassName[] = L"NexoDesk.SetupWindow";
 constexpr UINT kInstallDoneMsg = WM_APP + 1;
 
 enum ControlId {
@@ -116,16 +116,16 @@ void initColors() {
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &sz);
     gDark = !light && !gHighContrast;
     auto pick = [&](int role, COLORREF a, COLORREF b) { return gHighContrast ? GetSysColor(role) : light ? a : b; };
-    cBg = pick(COLOR_WINDOW, RGB(250, 250, 252), RGB(28, 28, 30));
-    cCard = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(38, 38, 41));
-    cInk = pick(COLOR_WINDOWTEXT, RGB(24, 27, 33), RGB(242, 242, 245));
-    cMuted = pick(COLOR_WINDOWTEXT, RGB(112, 118, 129), RGB(154, 154, 162));
-    cLine = pick(COLOR_WINDOWTEXT, RGB(232, 234, 238), RGB(56, 56, 60));
-    cAccent = pick(COLOR_HIGHLIGHT, RGB(52, 124, 243), RGB(66, 138, 255));
-    cAccentText = RGB(255, 255, 255);
-    cTint = pick(COLOR_WINDOW, RGB(236, 243, 255), RGB(38, 50, 70));
-    cBtnHover = pick(COLOR_WINDOW, RGB(245, 246, 249), RGB(50, 50, 55));
-    cGood = pick(COLOR_WINDOWTEXT, RGB(52, 199, 89), RGB(68, 214, 106));
+    cBg = pick(COLOR_WINDOW, RGB(246, 250, 252), RGB(9, 11, 16));
+    cCard = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(15, 20, 28));
+    cInk = pick(COLOR_WINDOWTEXT, RGB(15, 23, 42), RGB(248, 250, 252));
+    cMuted = pick(COLOR_WINDOWTEXT, RGB(100, 116, 139), RGB(148, 163, 184));
+    cLine = pick(COLOR_WINDOWTEXT, RGB(226, 232, 240), RGB(34, 46, 62));
+    cAccent = pick(COLOR_HIGHLIGHT, RGB(6, 182, 212), RGB(34, 211, 238));
+    cAccentText = RGB(6, 20, 26);
+    cTint = pick(COLOR_WINDOW, RGB(230, 250, 253), RGB(14, 38, 46));
+    cBtnHover = pick(COLOR_WINDOW, RGB(241, 245, 249), RGB(24, 32, 44));
+    cGood = pick(COLOR_WINDOWTEXT, RGB(16, 185, 129), RGB(52, 211, 153));
     cWarn = pick(COLOR_WINDOWTEXT, RGB(214, 118, 24), RGB(245, 166, 62));
 }
 
@@ -195,7 +195,7 @@ void drawText(const std::wstring &txt, IDWriteTextFormat *fmt, float x, float y,
 }
 
 void drawBrandIcon(float x, float y, float w, float h) {
-    fillGradientButton(x, y, w, h, pxf(10.0f), RGB(60, 132, 246), RGB(44, 114, 238));
+    fillGradientButton(x, y, w, h, pxf(10.0f), RGB(6, 182, 212), RGB(16, 185, 129));
     float cx = x + w * 0.5f, cy = y + h * 0.5f;
     auto br = makeBrush(cAccentText);
     auto st = roundStroke();
@@ -212,8 +212,8 @@ void drawBrandIcon(float x, float y, float w, float h) {
 void drawCheckbox(float x, float y, float size, bool checked, bool hot) {
     float r = pxf(4.5f);
     if (checked) {
-        fillGradientButton(x, y, size, size, r, hot ? RGB(66, 138, 252) : RGB(58, 130, 246),
-                           hot ? RGB(48, 120, 242) : RGB(45, 117, 240));
+        fillGradientButton(x, y, size, size, r, hot ? RGB(34, 211, 238) : RGB(6, 182, 212),
+                           hot ? RGB(16, 185, 129) : RGB(13, 148, 136));
         auto br = makeBrush(cAccentText);
         auto st = roundStroke();
         float sw = std::max(1.5f, pxf(1.7f));
@@ -297,11 +297,11 @@ void pickInstallFolder() {
             if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
                 std::wstring chosen(path);
                 CoTaskMemFree(path);
-                if (_wcsicmp(tv::fs::filename(chosen).c_str(), L"TailRemote") != 0)
-                    chosen = tv::fs::join(chosen, L"TailRemote");
+                if (_wcsicmp(tv::fs::filename(chosen).c_str(), L"NexoDesk") != 0)
+                    chosen = tv::fs::join(chosen, L"NexoDesk");
                 std::wstring err;
                 if (!isSafeInstallDir(chosen, err)) {
-                    MessageBoxW(gWnd, err.c_str(), L"TailRemote Setup", MB_OK | MB_ICONWARNING);
+                    MessageBoxW(gWnd, err.c_str(), L"NexoDesk Setup", MB_OK | MB_ICONWARNING);
                     return;
                 }
                 gInstallDir = chosen;
@@ -343,9 +343,9 @@ bool isUserHostRunning() {
         }
         return GetLastError() == ERROR_ACCESS_DENIED;
     };
-    if (checkMutex(L"Local\\TailRemote.Host") || checkMutex(L"Local\\TailRemote.Tray"))
+    if (checkMutex(L"Local\\NexoDesk.Host") || checkMutex(L"Local\\NexoDesk.Tray"))
         return true;
-    return FindWindowW(L"TailRemoteHost", nullptr) != nullptr;
+    return FindWindowW(L"NexoDeskHost", nullptr) != nullptr;
 }
 
 void startWork() {
@@ -424,7 +424,7 @@ void paintWindow() {
 
         // Header: 44x44 brand icon + Title + version + subtitle
         drawBrandIcon(pxf(28.0f), pxf(28.0f), pxf(44.0f), pxf(44.0f));
-        std::wstring heading = gMode == Mode::Install ? L"TailRemote" : T(i18n::Key::InstUninstallTitle);
+        std::wstring heading = gMode == Mode::Install ? L"NexoDesk" : T(i18n::Key::InstUninstallTitle);
         drawText(heading, gFmtTitle.Get(), pxf(86.0f), pxf(27.0f), float(cw) - pxf(144.0f), pxf(24.0f), cInk);
         std::wstring sub = gMode == Mode::Install
             ? (T(i18n::Key::InstSubtitle) + L"  ·  v" + gVersion)
@@ -540,8 +540,8 @@ void drawButtonItem(const DRAWITEMSTRUCT &d) {
     } else if (d.CtlID == IdAction) {
         gRT->Clear(d2dColor(cBg));
         if (enabled) {
-            COLORREF topC = pressed ? RGB(40, 106, 224) : hot ? RGB(66, 138, 252) : RGB(58, 130, 246);
-            COLORREF botC = pressed ? RGB(32, 96, 212) : hot ? RGB(48, 120, 242) : RGB(45, 117, 240);
+            COLORREF topC = pressed ? RGB(8, 145, 178) : hot ? RGB(34, 211, 238) : RGB(6, 182, 212);
+            COLORREF botC = pressed ? RGB(13, 148, 136) : hot ? RGB(52, 211, 153) : RGB(16, 185, 129);
             fillGradientButton(0.0f, 0.0f, float(bw), float(bh), pxf(9.0f), topC, botC);
         } else {
             fillRoundRect(0.0f, 0.0f, float(bw), float(bh), pxf(9.0f), cCard, cLine, 1.0f, 1.0f);
@@ -605,7 +605,7 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         if (ok) {
             gState = State::Done;
             if (gMode == Mode::Install && gWasUserHostRunning && !gAutoRelaunched) {
-                auto app = tv::fs::join(gInstallDir, L"TailRemote.exe");
+                auto app = tv::fs::join(gInstallDir, L"NexoDesk.exe");
                 if (tv::fs::exists(app)) {
                     gAutoRelaunched = true;
                     ShellExecuteW(nullptr, L"open", app.c_str(), L"--tray", gInstallDir.c_str(), SW_SHOWNORMAL);
@@ -663,13 +663,13 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             return 0;
         }
         if (id == IdPrivacy) {
-            ShellExecuteW(w, L"open", L"https://tailremote.com/privacy", nullptr, nullptr, SW_SHOWNORMAL);
+            ShellExecuteW(w, L"open", L"https://nexodesk.app/privacy", nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         }
         if (id == IdAction) {
             if (gState == State::Done) {
                 if (gMode == Mode::Install) {
-                    auto app = tv::fs::join(gInstallDir, L"TailRemote.exe");
+                    auto app = tv::fs::join(gInstallDir, L"NexoDesk.exe");
                     if (tv::fs::exists(app))
                         ShellExecuteW(nullptr, L"open", app.c_str(), nullptr, gInstallDir.c_str(), SW_SHOWNORMAL);
                 }
@@ -787,7 +787,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
         bool ok = gMode == Mode::Uninstall ? performUninstall(err)
                                            : performInstall(gInstallDir, installSvc, false, err);
         if (ok && gMode == Mode::Install) {
-            auto app = tv::fs::join(gInstallDir, L"TailRemote.exe");
+            auto app = tv::fs::join(gInstallDir, L"NexoDesk.exe");
             if (tv::fs::exists(app))
                 ShellExecuteW(nullptr, L"open", app.c_str(), openPanelAfterSilent ? nullptr : L"--tray",
                               gInstallDir.c_str(), SW_SHOWNORMAL);
@@ -816,7 +816,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
     int x = work.left + (work.right - work.left - w) / 2;
     int y = work.top + (work.bottom - work.top - h) / 2;
 
-    HWND hwnd = CreateWindowExW(0, kClassName, L"TailRemote Setup", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
+    HWND hwnd = CreateWindowExW(0, kClassName, L"NexoDesk Setup", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
                                 x, y, w, h, nullptr, nullptr, instance, nullptr);
     if (!hwnd) { CoUninitialize(); return 1; }
     ShowWindow(hwnd, show);
