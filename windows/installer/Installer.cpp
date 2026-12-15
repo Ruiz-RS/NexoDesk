@@ -29,7 +29,7 @@ constexpr UINT kInstallDoneMsg = WM_APP + 1;
 
 enum ControlId {
     IdClose = 10, IdRemoteUnlock = 11, IdDesktopShortcut = 12, IdChangeDir = 13,
-    IdPrivacy = 14, IdAction = 15, IdLanguage = 16
+    IdPrivacy = 14, IdAction = 15, IdLanguage = 16, IdInstallTailscale = 17
 };
 
 enum class Mode { Install, Uninstall };
@@ -39,14 +39,15 @@ Mode gMode = Mode::Install;
 State gState = State::Ready;
 bool gOptRemoteUnlock = true;
 bool gOptDesktopShortcut = false;
+bool gOptInstallTailscale = false;
 bool gWasUserHostRunning = false;
 bool gAutoRelaunched = false;
 std::wstring gInstallDir;
 std::wstring gErrorMsg;
 std::string gLang;
 HWND gWnd = nullptr, gHot = nullptr;
-HWND gCloseBtn = nullptr, gLangBtn = nullptr, gRemoteBtn = nullptr, gDesktopBtn = nullptr, gChangeBtn = nullptr,
-     gPrivacyBtn = nullptr, gActionBtn = nullptr;
+HWND gCloseBtn = nullptr, gLangBtn = nullptr, gRemoteBtn = nullptr, gDesktopBtn = nullptr, gTailscaleBtn = nullptr,
+     gChangeBtn = nullptr, gPrivacyBtn = nullptr, gActionBtn = nullptr;
 int gDpi = 96, gTextScale = 100;
 bool gDark = false, gHighContrast = false;
 COLORREF cBg, cCard, cLine, cInk, cMuted, cAccent, cAccentText, cTint, cBtnHover, cGood, cWarn;
@@ -57,6 +58,47 @@ ComPtr<IDWriteTextFormat> gFmtTitle, gFmtSub, gFmtRegular, gFmtSemi, gFmtSmall, 
 int px(int n) { return MulDiv(n, gDpi * gTextScale, 9600); }
 float pxf(float n) { return n * float(gDpi * gTextScale) / 9600.0f; }
 std::wstring T(i18n::Key k) { return i18n::tr(gLang, k); }
+
+bool isTailscaleInstalled() {
+    return tv::fs::exists(L"C:\\Program Files\\Tailscale\\tailscale.exe") ||
+           tv::fs::exists(L"C:\\Program Files (x86)\\Tailscale\\tailscale.exe");
+}
+
+std::wstring tailscaleOptLabel() {
+    if (isTailscaleInstalled()) {
+        return (gLang == "es") ? L"Tailscale ya está instalado" : L"Tailscale is already installed";
+    }
+    return (gLang == "es") ? L"Instalar Tailscale (acceso remoto por internet)"
+                           : L"Install Tailscale (remote access over internet)";
+}
+
+void runHiddenWait(const wchar_t *exe, const std::wstring &args, DWORD timeoutMs) {
+    SHELLEXECUTEINFOW sei{sizeof sei};
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"open";
+    sei.lpFile = exe;
+    sei.lpParameters = args.c_str();
+    sei.nShow = SW_HIDE;
+    if (ShellExecuteExW(&sei) && sei.hProcess) {
+        WaitForSingleObject(sei.hProcess, timeoutMs);
+        CloseHandle(sei.hProcess);
+    }
+}
+
+void installTailscaleBestEffort() {
+    if (isTailscaleInstalled()) return;
+    runHiddenWait(L"winget.exe",
+                  L"install --id Tailscale.Tailscale -e --accept-package-agreements --accept-source-agreements --silent",
+                  180000);
+    if (isTailscaleInstalled()) return;
+    runHiddenWait(
+        L"powershell.exe",
+        L"-NoProfile -ExecutionPolicy Bypass -Command \"try { "
+        L"$m = Join-Path $env:TEMP 'tailscale-setup.msi'; "
+        L"Invoke-WebRequest -UseBasicParsing -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi' -OutFile $m; "
+        L"Start-Process msiexec.exe -ArgumentList '/i',$m,'/passive','/norestart' -Wait } catch {}\"",
+        240000);
+}
 // --- Direct2D UI helpers (aligned with Panel.cpp) ---
 
 D2D1_COLOR_F d2dColor(COLORREF c, float a = 1.0f) {
@@ -262,16 +304,20 @@ void layoutControls() {
     MoveWindow(gLangBtn, cw - px(80), px(14), px(30), px(30), TRUE);
     SetWindowTextW(gRemoteBtn, T(i18n::Key::InstRemoteUnlockOpt).c_str());
     SetWindowTextW(gDesktopBtn, T(i18n::Key::InstDesktopShortcutOpt).c_str());
+    SetWindowTextW(gTailscaleBtn, tailscaleOptLabel().c_str());
     SetWindowTextW(gChangeBtn, T(i18n::Key::InstChangeFolder).c_str());
     SetWindowTextW(gPrivacyBtn, T(i18n::Key::InstPrivacyLink).c_str());
     bool showOpts = (gMode == Mode::Install && gState == State::Ready);
     ShowWindow(gRemoteBtn, showOpts ? SW_SHOWNA : SW_HIDE);
     ShowWindow(gDesktopBtn, showOpts ? SW_SHOWNA : SW_HIDE);
+    ShowWindow(gTailscaleBtn, showOpts ? SW_SHOWNA : SW_HIDE);
     ShowWindow(gChangeBtn, showOpts ? SW_SHOWNA : SW_HIDE);
     if (showOpts) {
-        MoveWindow(gRemoteBtn, px(48), px(118), cw - px(96), px(28), TRUE);
-        MoveWindow(gDesktopBtn, px(48), px(154), cw - px(96), px(28), TRUE);
-        MoveWindow(gChangeBtn, cw - px(48) - px(68), px(206), px(68), px(22), TRUE);
+        MoveWindow(gRemoteBtn, px(48), px(116), cw - px(96), px(28), TRUE);
+        MoveWindow(gDesktopBtn, px(48), px(150), cw - px(96), px(28), TRUE);
+        MoveWindow(gTailscaleBtn, px(48), px(184), cw - px(96), px(28), TRUE);
+        EnableWindow(gTailscaleBtn, !isTailscaleInstalled());
+        MoveWindow(gChangeBtn, cw - px(48) - px(68), px(235), px(68), px(22), TRUE);
     }
     ShowWindow(gPrivacyBtn, gMode == Mode::Install ? SW_SHOWNA : SW_HIDE);
     MoveWindow(gPrivacyBtn, px(28), ch - px(58), px(128), px(28), TRUE);
@@ -365,12 +411,14 @@ void startWork() {
     std::wstring dir = gInstallDir;
     bool svc = gOptRemoteUnlock;
     bool desk = gOptDesktopShortcut;
+    bool installTs = gOptInstallTailscale && !isTailscaleInstalled();
 
-    std::thread([owner, uninstall, dir, svc, desk] {
+    std::thread([owner, uninstall, dir, svc, desk, installTs] {
         bool ok = false;
         std::wstring err;
         if (isElevated()) {
             ok = uninstall ? performUninstall(err) : performInstall(dir, svc, desk, err);
+            if (ok && !uninstall && installTs) installTailscaleBestEffort();
         } else {
             // Re-launch self elevated for the actual privileged install/uninstall step
             std::wstring params = L"--setup --parent-pid " + std::to_wstring(GetCurrentProcessId());
@@ -378,7 +426,8 @@ void startWork() {
             if (!gPayloadDir.empty()) params += L" --payload-dir " + quoteWin32Arg(gPayloadDir);
             params += uninstall
                 ? L" --run-uninstall"
-                : (L" --run-install " + quoteWin32Arg(dir) + L" " + (svc ? L"1 " : L"0 ") + (desk ? L"1" : L"0"));
+                : (L" --run-install " + quoteWin32Arg(dir) + L" " + (svc ? L"1 " : L"0 ") +
+                   (desk ? L"1 " : L"0 ") + (installTs ? L"1" : L"0"));
             SHELLEXECUTEINFOW sei{sizeof sei};
             sei.fMask = SEE_MASK_NOCLOSEPROCESS;
             sei.hwnd = owner;
@@ -391,7 +440,7 @@ void startWork() {
                 DWORD code = GetLastError();
                 err = (code == ERROR_CANCELLED) ? L"CANCELLED" : L"Administrator approval required.";
             } else if (sei.hProcess) {
-                WaitForSingleObject(sei.hProcess, 120000);
+                WaitForSingleObject(sei.hProcess, 300000);
                 DWORD code = 1;
                 GetExitCodeProcess(sei.hProcess, &code);
                 CloseHandle(sei.hProcess);
@@ -436,16 +485,16 @@ void paintWindow() {
         drawText(sub, gFmtSub.Get(), pxf(86.0f), pxf(53.0f), float(cw) - pxf(116.0f), pxf(20.0f), cMuted);
 
         // Middle card
-        float cardY = pxf(100.0f), cardH = pxf(144.0f);
+        float cardY = pxf(100.0f), cardH = pxf(178.0f);
         fillRoundRect(pxf(28.0f), cardY, float(cw) - pxf(56.0f), cardH, pxf(14.0f), cCard, cLine,
                       gDark ? 0.75f : 1.0f);
 
         if (gState == State::Ready) {
             if (gMode == Mode::Install) {
                 auto divBr = makeBrush(cLine, gDark ? 0.55f : 0.8f);
-                gRT->DrawLine(D2D1::Point2F(pxf(48.0f), pxf(195.0f)),
-                              D2D1::Point2F(float(cw) - pxf(48.0f), pxf(195.0f)), divBr.Get(), 1.0f);
-                drawText(gInstallDir, gFmtMono.Get(), pxf(48.0f), pxf(207.0f), float(cw) - pxf(174.0f), pxf(20.0f),
+                gRT->DrawLine(D2D1::Point2F(pxf(48.0f), pxf(224.0f)),
+                              D2D1::Point2F(float(cw) - pxf(48.0f), pxf(224.0f)), divBr.Get(), 1.0f);
+                drawText(gInstallDir, gFmtMono.Get(), pxf(48.0f), pxf(236.0f), float(cw) - pxf(174.0f), pxf(20.0f),
                          cMuted);
             } else {
                 drawText(gInstallDir, gFmtMono.Get(), pxf(48.0f), pxf(160.0f), float(cw) - pxf(96.0f), pxf(22.0f),
@@ -528,9 +577,11 @@ void drawButtonItem(const DRAWITEMSTRUCT &d) {
                       D2D1::Point2F(cx + rad * 0.84f, cy - rad * 0.48f), br.Get(), sw, st.Get());
         gRT->DrawLine(D2D1::Point2F(cx - rad * 0.84f, cy + rad * 0.48f),
                       D2D1::Point2F(cx + rad * 0.84f, cy + rad * 0.48f), br.Get(), sw, st.Get());
-    } else if (d.CtlID == IdRemoteUnlock || d.CtlID == IdDesktopShortcut) {
+    } else if (d.CtlID == IdRemoteUnlock || d.CtlID == IdDesktopShortcut || d.CtlID == IdInstallTailscale) {
         gRT->Clear(d2dColor(cCard));
-        bool checked = (d.CtlID == IdRemoteUnlock) ? gOptRemoteUnlock : gOptDesktopShortcut;
+        bool checked = (d.CtlID == IdRemoteUnlock)     ? gOptRemoteUnlock
+                       : (d.CtlID == IdDesktopShortcut) ? gOptDesktopShortcut
+                                                        : (gOptInstallTailscale || isTailscaleInstalled());
         float cb = pxf(16.0f);
         drawCheckbox(pxf(1.0f), (float(bh) - cb) * 0.5f, cb, checked, hot);
         drawText(txt, gFmtRegular.Get(), cb + pxf(10.0f), 0.0f, float(bw) - cb - pxf(12.0f), float(bh), cInk);
@@ -577,6 +628,7 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         gLangBtn = makeBtn(IdLanguage, L"");
         gRemoteBtn = makeBtn(IdRemoteUnlock, T(i18n::Key::InstRemoteUnlockOpt));
         gDesktopBtn = makeBtn(IdDesktopShortcut, T(i18n::Key::InstDesktopShortcutOpt));
+        gTailscaleBtn = makeBtn(IdInstallTailscale, tailscaleOptLabel());
         gChangeBtn = makeBtn(IdChangeDir, T(i18n::Key::InstChangeFolder));
         gPrivacyBtn = makeBtn(IdPrivacy, T(i18n::Key::InstPrivacyLink));
         gActionBtn = makeBtn(IdAction, T(i18n::Key::InstInstallBtn));
@@ -662,6 +714,11 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             InvalidateRect(gDesktopBtn, nullptr, FALSE);
             return 0;
         }
+        if (id == IdInstallTailscale && gState == State::Ready && !isTailscaleInstalled()) {
+            gOptInstallTailscale = !gOptInstallTailscale;
+            InvalidateRect(gTailscaleBtn, nullptr, FALSE);
+            return 0;
+        }
         if (id == IdChangeDir && gState == State::Ready) {
             pickInstallFolder();
             return 0;
@@ -701,6 +758,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
     gLang = i18n::detectSystemLanguage();
     gVersion = i18n::toWide(tv::updater::currentVersion());
     gInstallDir = defaultInstallDir();
+    gOptInstallTailscale = !isTailscaleInstalled();
 
     int argc = 0;
     bool silent = false;
@@ -708,7 +766,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
     std::optional<bool> silentRemoteUnlock;
     bool runInstallWorker = false, runUninstallWorker = false;
     std::wstring workerDir = gInstallDir;
-    bool workerSvc = true, workerDesk = false;
+    bool workerSvc = true, workerDesk = false, workerTs = false;
     bool fromBootstrap = false;
     bool gotSetupExe = false;
     bool gotPayloadDir = false;
@@ -741,6 +799,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
                 if (i + 1 < argc) workerDir = argv[++i];
                 if (i + 1 < argc) workerSvc = (std::wstring_view(argv[++i]) == L"1");
                 if (i + 1 < argc) workerDesk = (std::wstring_view(argv[++i]) == L"1");
+                if (i + 1 < argc) workerTs = (std::wstring_view(argv[++i]) == L"1");
             }
         }
         LocalFree(argv);
@@ -749,6 +808,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
     if (runInstallWorker) {
         std::wstring err;
         bool ok = performInstall(workerDir, workerSvc, workerDesk, err);
+        if (ok && workerTs) installTailscaleBestEffort();
         CoUninitialize();
         return ok ? 0 : 1;
     }
@@ -814,7 +874,7 @@ int installer::runInstaller(HINSTANCE instance, int show) {
                  nullptr, &sc, &sz);
     gTextScale = std::clamp<int>(sc, 100, 225);
 
-    int w = px(480), h = px(330);
+    int w = px(480), h = px(364);
     RECT work{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     int x = work.left + (work.right - work.left - w) / 2;
