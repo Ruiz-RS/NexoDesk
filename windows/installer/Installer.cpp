@@ -9,6 +9,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <winhttp.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wrl/client.h>
@@ -26,6 +27,43 @@ using namespace installer;
 
 constexpr wchar_t kClassName[] = L"NexoDesk.SetupWindow";
 constexpr UINT kInstallDoneMsg = WM_APP + 1;
+constexpr UINT_PTR kProgressTimerId = 1;
+
+struct SharedProgress {
+    volatile LONG phase; // 0 = NexoDesk, 1 = Downloading Tailscale, 2 = Installing Tailscale
+    volatile LONG pct;   // 0..100
+};
+
+SharedProgress *gSharedProg = nullptr;
+HANDLE gSharedProgMap = nullptr;
+
+void openSharedProgress(DWORD pid, bool create) {
+    if (gSharedProg) return;
+    std::wstring name = L"Local\\NexoDeskSetupProg_" + std::to_wstring(pid);
+    gSharedProgMap = create
+        ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(SharedProgress), name.c_str())
+        : OpenFileMappingW(FILE_MAP_WRITE, FALSE, name.c_str());
+    if (gSharedProgMap) {
+        gSharedProg = static_cast<SharedProgress *>(
+            MapViewOfFile(gSharedProgMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SharedProgress)));
+        if (gSharedProg && create) {
+            gSharedProg->phase = 0;
+            gSharedProg->pct = 15;
+        }
+    }
+}
+
+void closeSharedProgress() {
+    if (gSharedProg) { UnmapViewOfFile(gSharedProg); gSharedProg = nullptr; }
+    if (gSharedProgMap) { CloseHandle(gSharedProgMap); gSharedProgMap = nullptr; }
+}
+
+void setProgress(LONG phase, LONG pct) {
+    if (gSharedProg) {
+        InterlockedExchange(&gSharedProg->phase, phase);
+        InterlockedExchange(&gSharedProg->pct, pct);
+    }
+}
 
 enum ControlId {
     IdClose = 10, IdRemoteUnlock = 11, IdDesktopShortcut = 12, IdChangeDir = 13,
@@ -85,19 +123,73 @@ void runHiddenWait(const wchar_t *exe, const std::wstring &args, DWORD timeoutMs
     }
 }
 
+bool downloadTailscaleMsi(const std::wstring &destPath) {
+    HINTERNET hSess = WinHttpOpen(L"NexoDesk-Setup/2.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                  WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSess) return false;
+    DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    WinHttpSetOption(hSess, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof redir);
+    HINTERNET hConn = WinHttpConnect(hSess, L"pkgs.tailscale.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!hConn) { WinHttpCloseHandle(hSess); return false; }
+    HINTERNET hReq = WinHttpOpenRequest(hConn, L"GET", L"/stable/tailscale-setup-latest-amd64.msi",
+                                        nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                        WINHTTP_FLAG_SECURE);
+    bool ok = false;
+    if (hReq && WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) &&
+        WinHttpReceiveResponse(hReq, nullptr)) {
+        DWORD status = 0, ssz = sizeof status;
+        WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &status, &ssz, WINHTTP_NO_HEADER_INDEX);
+        ULONGLONG total = 0;
+        wchar_t clBuf[32]{};
+        DWORD clSz = sizeof clBuf;
+        if (WinHttpQueryHeaders(hReq, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX,
+                                clBuf, &clSz, WINHTTP_NO_HEADER_INDEX)) {
+            total = _wcstoui64(clBuf, nullptr, 10);
+        }
+        if (status >= 200 && status < 300) {
+            HANDLE f = CreateFileW(destPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (f != INVALID_HANDLE_VALUE) {
+                BYTE buf[32768];
+                DWORD avail = 0, read = 0;
+                ULONGLONG done = 0;
+                ok = true;
+                while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                    DWORD want = std::min<DWORD>(avail, sizeof buf);
+                    if (!WinHttpReadData(hReq, buf, want, &read) || read == 0) { ok = false; break; }
+                    DWORD written = 0;
+                    if (!WriteFile(f, buf, read, &written, nullptr) || written != read) { ok = false; break; }
+                    done += read;
+                    if (total > 0) {
+                        LONG pct = 25 + static_cast<LONG>((done * 60) / total);
+                        setProgress(1, std::min<LONG>(85, pct));
+                    }
+                }
+                CloseHandle(f);
+                if (!ok || done < 1024 * 1024) { DeleteFileW(destPath.c_str()); ok = false; }
+            }
+        }
+    }
+    if (hReq) WinHttpCloseHandle(hReq);
+    WinHttpCloseHandle(hConn);
+    WinHttpCloseHandle(hSess);
+    return ok;
+}
+
 void installTailscaleBestEffort() {
     if (isTailscaleInstalled()) return;
-    runHiddenWait(L"winget.exe",
-                  L"install --id Tailscale.Tailscale -e --accept-package-agreements --accept-source-agreements --silent",
-                  180000);
-    if (isTailscaleInstalled()) return;
-    runHiddenWait(
-        L"powershell.exe",
-        L"-NoProfile -ExecutionPolicy Bypass -Command \"try { "
-        L"$m = Join-Path $env:TEMP 'tailscale-setup.msi'; "
-        L"Invoke-WebRequest -UseBasicParsing -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi' -OutFile $m; "
-        L"Start-Process msiexec.exe -ArgumentList '/i',$m,'/passive','/norestart' -Wait } catch {}\"",
-        240000);
+    setProgress(1, 25);
+    wchar_t tmpDir[MAX_PATH]{};
+    DWORD n = GetTempPathW(MAX_PATH, tmpDir);
+    if (n == 0 || n >= MAX_PATH) return;
+    std::wstring msiPath = tv::fs::join(tmpDir, L"tailscale-setup.msi");
+    if (downloadTailscaleMsi(msiPath)) {
+        setProgress(2, 88);
+        runHiddenWait(L"msiexec.exe", L"/i \"" + msiPath + L"\" /qn /norestart", 300000);
+        DeleteFileW(msiPath.c_str());
+    }
+    setProgress(2, 100);
 }
 // --- Direct2D UI helpers (aligned with Panel.cpp) ---
 
@@ -404,6 +496,9 @@ void startWork() {
     gErrorMsg.clear();
     gWasUserHostRunning = (gMode == Mode::Install) && isUserHostRunning();
     gAutoRelaunched = false;
+    openSharedProgress(GetCurrentProcessId(), true);
+    setProgress(0, 15);
+    SetTimer(gWnd, kProgressTimerId, 100, nullptr);
     layoutControls();
 
     HWND owner = gWnd;
@@ -440,7 +535,7 @@ void startWork() {
                 DWORD code = GetLastError();
                 err = (code == ERROR_CANCELLED) ? L"CANCELLED" : L"Administrator approval required.";
             } else if (sei.hProcess) {
-                WaitForSingleObject(sei.hProcess, 300000);
+                WaitForSingleObject(sei.hProcess, INFINITE);
                 DWORD code = 1;
                 GetExitCodeProcess(sei.hProcess, &code);
                 CloseHandle(sei.hProcess);
@@ -501,13 +596,26 @@ void paintWindow() {
                          cMuted);
             }
         } else if (gState == State::Working) {
-            std::wstring msg = gMode == Mode::Install ? T(i18n::Key::InstInstalling) : T(i18n::Key::InstUninstalling);
+            LONG phase = gSharedProg ? gSharedProg->phase : 0;
+            LONG pct = gSharedProg ? std::clamp<LONG>(gSharedProg->pct, 5, 100) : 65;
+            std::wstring msg;
+            if (gMode == Mode::Uninstall) {
+                msg = T(i18n::Key::InstUninstalling);
+            } else if (phase == 1) {
+                msg = (gLang == "es")
+                    ? (L"Descargando Tailscale (" + std::to_wstring(pct) + L"%)…")
+                    : (L"Downloading Tailscale (" + std::to_wstring(pct) + L"%)…");
+            } else if (phase == 2) {
+                msg = (gLang == "es") ? L"Instalando Tailscale…" : L"Installing Tailscale…";
+            } else {
+                msg = T(i18n::Key::InstInstalling);
+            }
             drawText(msg, gFmtSemi.Get(), pxf(48.0f), pxf(148.0f), float(cw) - pxf(96.0f), pxf(24.0f), cInk,
                      DWRITE_TEXT_ALIGNMENT_CENTER);
-            // Clean animated-feel progress track
-            float barW = float(cw) - pxf(144.0f), barH = pxf(5.0f);
+            float barW = float(cw) - pxf(144.0f), barH = pxf(6.0f);
             fillRoundRect(pxf(72.0f), pxf(184.0f), barW, barH, barH * 0.5f, cLine, cLine, 0.0f, 0.0f);
-            fillRoundRect(pxf(72.0f), pxf(184.0f), barW * 0.65f, barH, barH * 0.5f, cAccent, cAccent, 0.0f, 0.0f);
+            fillRoundRect(pxf(72.0f), pxf(184.0f), barW * (float(pct) / 100.0f), barH, barH * 0.5f, cAccent, cAccent,
+                          0.0f, 0.0f);
         } else if (gState == State::Done) {
             std::wstring msg = gMode == Mode::Install ? T(i18n::Key::InstDoneTitle) : T(i18n::Key::InstUninstallDone);
             drawText(msg, gFmtSemi.Get(), pxf(48.0f), pxf(158.0f), float(cw) - pxf(96.0f), pxf(26.0f), cGood,
@@ -655,7 +763,15 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         layoutControls();
         return 0;
     }
+    case WM_TIMER:
+        if (a == kProgressTimerId && gState == State::Working) {
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        }
+        break;
     case kInstallDoneMsg: {
+        KillTimer(w, kProgressTimerId);
+        closeSharedProgress();
         bool ok = a != 0;
         std::unique_ptr<std::wstring> err(reinterpret_cast<std::wstring *>(b));
         if (ok) {
@@ -806,9 +922,15 @@ int installer::runInstaller(HINSTANCE instance, int show) {
     }
 
     if (runInstallWorker) {
+        if (gSetupUiPid != 0) openSharedProgress(gSetupUiPid, false);
+        setProgress(0, 15);
         std::wstring err;
         bool ok = performInstall(workerDir, workerSvc, workerDesk, err);
-        if (ok && workerTs) installTailscaleBestEffort();
+        if (ok) {
+            setProgress(0, workerTs ? 25 : 100);
+            if (workerTs) installTailscaleBestEffort();
+        }
+        closeSharedProgress();
         CoUninitialize();
         return ok ? 0 : 1;
     }
