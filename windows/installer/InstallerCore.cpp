@@ -107,7 +107,7 @@ bool isSafeInstallDir(const std::wstring &dir, std::wstring &errOut) {
         return false;
     }
     if (fs::isEmptyDir(norm)) return true;
-    if (isRegisteredInstallDir(norm)) return true;
+    if (isRegisteredInstallDir(norm) || fs::exists(fs::join(norm, L"NexoDesk.exe"))) return true;
     errOut = L"Selected folder is not empty. Choose an empty folder or the existing NexoDesk folder.";
     return false;
 }
