@@ -87,7 +87,7 @@ bool isTailscaleHttpsRequired() {
 bool isTailscaleUnexpectedError() {
     if (!model.url.empty() || model.networkError.empty() || isTailscaleHttpsRequired())
         return false;
-    return model.networkError != L"Install Tailscale for Windows" &&
+    return model.networkError != L"Instala Tailscale para Windows" &&
            model.networkError != L"Connect to Tailscale" &&
            model.networkError != L"Tailscale is reconnecting...";
 }

@@ -75,10 +75,10 @@ static void drawControl(int id) {
         rt->DrawLine(D2D1::Point2F(cx, cy + pxf(2.0f)), D2D1::Point2F(cx + pxf(3.4f), cy - pxf(1.6f)), br.Get(),
                         sw, st.Get());
     } else if (id == TsOpenConsole) {
-        COLORREF fill = pressed ? (darkMode ? RGB(48, 64, 92) : RGB(220, 232, 255))
-                        : hot   ? (darkMode ? RGB(44, 58, 82) : RGB(228, 238, 255))
+        COLORREF fill = pressed ? (darkMode ? RGB(14, 52, 62) : RGB(207, 250, 254))
+                        : hot   ? (darkMode ? RGB(18, 44, 54) : RGB(224, 247, 250))
                                 : tint;
-        COLORREF edge = hot ? accent : (darkMode ? RGB(64, 88, 128) : RGB(196, 218, 252));
+        COLORREF edge = hot ? accent : (darkMode ? RGB(22, 78, 99) : RGB(165, 243, 252));
         fillRoundRect(0.0f, 0.0f, float(bw), float(bh), pxf(9.0f), fill, edge, 1.0f, 1.0f);
         auto name = controls[TsOpenConsole].text;
         float tw = measureTextWidth(name, fmtSemiBold.Get());
@@ -315,14 +315,14 @@ static void drawControl(int id) {
             } else {
                 ensureShadows();
                 drawNineSliceShadow(compactGlowBmp.Get(), btnX, btnY, btnW, btnH, px(8), std::max(3, px(4)), pxf(1.5f));
-                COLORREF topC = isConnecting ? RGB(82, 134, 222)
-                              : pressed      ? RGB(32, 96, 212)
-                              : hot          ? RGB(48, 120, 242)
-                                             : RGB(45, 117, 240);
-                COLORREF botC = isConnecting ? RGB(96, 148, 232)
-                              : pressed      ? RGB(40, 106, 224)
-                              : hot          ? RGB(66, 138, 252)
-                                             : RGB(58, 130, 246);
+                COLORREF topC = isConnecting ? RGB(20, 140, 160)
+                              : pressed      ? RGB(8, 145, 178)
+                              : hot          ? RGB(34, 211, 238)
+                                             : RGB(6, 182, 212);
+                COLORREF botC = isConnecting ? RGB(24, 160, 140)
+                              : pressed      ? RGB(13, 148, 136)
+                              : hot          ? RGB(52, 211, 153)
+                                             : RGB(16, 185, 129);
                 fillGradientButton(btnX, btnY, btnW, btnH, pxf(8.0f), topC, botC, (pressed || isConnecting) ? 0.08f : 0.16f);
             }
             if (isConnecting) {
@@ -459,14 +459,14 @@ static void drawControl(int id) {
                 ensureShadows();
                 drawNineSliceShadow(copied ? greenGlowBmp.Get() : btnGlowBmp.Get(), 0.0f, 0.0f, float(bw), float(bh),
                                     px(9), std::max(3, px(5)), pxf(1.5f));
-                COLORREF topC = copied   ? RGB(36, 162, 76)
-                              : pressed  ? RGB(32, 96, 212)
-                              : hot      ? RGB(48, 120, 242)
-                                         : RGB(45, 117, 240);
-                COLORREF botC = copied   ? RGB(54, 188, 96)
-                              : pressed  ? RGB(40, 106, 224)
-                              : hot      ? RGB(66, 138, 252)
-                                         : RGB(58, 130, 246);
+                COLORREF topC = copied   ? RGB(16, 185, 129)
+                              : pressed  ? RGB(8, 145, 178)
+                              : hot      ? RGB(34, 211, 238)
+                                         : RGB(6, 182, 212);
+                COLORREF botC = copied   ? RGB(52, 211, 153)
+                              : pressed  ? RGB(13, 148, 136)
+                              : hot      ? RGB(52, 211, 153)
+                                         : RGB(16, 185, 129);
                 fillGradientButton(0.0f, 0.0f, float(bw), float(bh), pxf(9.0f), topC, botC, pressed ? 0.08f : 0.16f);
             } else {
                 COLORREF fill = !enabled ? bg : pressed ? tint : hot ? btnHover : card;

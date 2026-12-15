@@ -275,7 +275,7 @@ ComPtr<ID2D1StrokeStyle> roundStroke() {
 }
 
 void drawBrandIcon(float x, float y, float w, float h) {
-    fillGradientButton(x, y, w, h, pxf(7.0f), RGB(44, 114, 238), RGB(60, 132, 246), 0.16f);
+    fillGradientButton(x, y, w, h, pxf(7.0f), RGB(6, 182, 212), RGB(16, 185, 129), 0.18f);
     float cx = x + w * 0.5f, cy = y + h * 0.5f;
     auto br = makeBrush(theme.accentText);
     auto st = roundStroke();
@@ -379,8 +379,8 @@ void drawCheckbox(float x, float y, float size, bool checked, bool hot, bool ena
             fillRoundRect(x, y, size, size, r, theme.muted, theme.muted, 0.0f, 0.0f);
         } else {
             fillGradientButton(x, y, size, size, r,
-                               hot ? RGB(48, 120, 242) : RGB(45, 117, 240),
-                               hot ? RGB(66, 138, 252) : RGB(58, 130, 246), 0.14f);
+                               hot ? RGB(34, 211, 238) : RGB(6, 182, 212),
+                               hot ? RGB(52, 211, 153) : RGB(16, 185, 129), 0.16f);
         }
         auto br = makeBrush(theme.accentText);
         auto st = roundStroke();
@@ -499,23 +499,23 @@ void initThemeColors() {
     auto pick = [&](int role, COLORREF a, COLORREF b) {
         return theme.highContrast ? GetSysColor(role) : light ? a : b;
     };
-    theme.bg = pick(COLOR_WINDOW, RGB(250, 250, 252), RGB(28, 28, 30));
-    theme.card = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(38, 38, 41));
-    theme.ink = pick(COLOR_WINDOWTEXT, RGB(24, 27, 33), RGB(242, 242, 245));
-    theme.muted = pick(COLOR_WINDOWTEXT, RGB(112, 118, 129), RGB(154, 154, 162));
-    theme.line = pick(COLOR_WINDOWTEXT, RGB(232, 234, 238), RGB(56, 56, 60));
-    theme.dividerLine = pick(COLOR_WINDOWTEXT, RGB(238, 240, 244), RGB(50, 50, 54));
-    theme.accent = pick(COLOR_HIGHLIGHT, RGB(52, 124, 243), RGB(66, 138, 255));
-    theme.accentHover = pick(COLOR_HIGHLIGHT, RGB(44, 116, 236), RGB(88, 152, 255));
-    theme.accentText = pick(COLOR_HIGHLIGHTTEXT, RGB(255, 255, 255), RGB(255, 255, 255));
-    theme.tint = pick(COLOR_WINDOW, RGB(236, 243, 255), RGB(38, 50, 70));
-    theme.good = pick(COLOR_WINDOWTEXT, RGB(52, 199, 89), RGB(68, 214, 106));
-    theme.goodPill = pick(COLOR_WINDOW, RGB(234, 247, 237), RGB(30, 48, 36));
-    theme.goodText = pick(COLOR_WINDOWTEXT, RGB(52, 62, 72), RGB(180, 226, 192));
-    theme.rowHover = pick(COLOR_WINDOW, RGB(247, 248, 251), RGB(46, 46, 50));
-    theme.btnHover = pick(COLOR_WINDOW, RGB(245, 246, 249), RGB(50, 50, 55));
-    theme.segTrack = pick(COLOR_WINDOW, RGB(236, 238, 242), RGB(38, 38, 41));
-    theme.segSelected = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(60, 60, 65));
+    theme.bg = pick(COLOR_WINDOW, RGB(246, 250, 252), RGB(9, 11, 16));
+    theme.card = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(15, 20, 28));
+    theme.ink = pick(COLOR_WINDOWTEXT, RGB(15, 23, 42), RGB(248, 250, 252));
+    theme.muted = pick(COLOR_WINDOWTEXT, RGB(100, 116, 139), RGB(148, 163, 184));
+    theme.line = pick(COLOR_WINDOWTEXT, RGB(226, 232, 240), RGB(34, 46, 62));
+    theme.dividerLine = pick(COLOR_WINDOWTEXT, RGB(234, 240, 246), RGB(26, 36, 50));
+    theme.accent = pick(COLOR_HIGHLIGHT, RGB(6, 182, 212), RGB(34, 211, 238));
+    theme.accentHover = pick(COLOR_HIGHLIGHT, RGB(8, 145, 178), RGB(103, 232, 249));
+    theme.accentText = pick(COLOR_HIGHLIGHTTEXT, RGB(6, 20, 26), RGB(6, 20, 26));
+    theme.tint = pick(COLOR_WINDOW, RGB(230, 250, 253), RGB(14, 38, 46));
+    theme.good = pick(COLOR_WINDOWTEXT, RGB(16, 185, 129), RGB(52, 211, 153));
+    theme.goodPill = pick(COLOR_WINDOW, RGB(230, 250, 242), RGB(14, 42, 34));
+    theme.goodText = pick(COLOR_WINDOWTEXT, RGB(16, 86, 62), RGB(167, 243, 208));
+    theme.rowHover = pick(COLOR_WINDOW, RGB(243, 247, 250), RGB(20, 28, 38));
+    theme.btnHover = pick(COLOR_WINDOW, RGB(240, 245, 249), RGB(24, 34, 46));
+    theme.segTrack = pick(COLOR_WINDOW, RGB(234, 240, 246), RGB(15, 20, 28));
+    theme.segSelected = pick(COLOR_WINDOW, RGB(255, 255, 255), RGB(24, 34, 48));
     theme.warnOrange = pick(COLOR_WINDOWTEXT, RGB(214, 118, 24), RGB(245, 166, 62));
 
     if (theme.surfaceBrush)

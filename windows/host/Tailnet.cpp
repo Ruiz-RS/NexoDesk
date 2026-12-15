@@ -48,7 +48,7 @@ bool tailscale(std::wstring args, std::string& output, std::string& err, Tailnet
     PROCESS_INFORMATION pi{};
     auto cmd = L"\"" + exe + L"\" " + args;
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
-        return fail(TailnetErrKind::Fatal, "Install Tailscale for Windows");
+        return fail(TailnetErrKind::Fatal, "Instala Tailscale para Windows");
     Handle proc{pi.hProcess}, thread{pi.hThread};
     CloseHandle(writer.h); writer.h = nullptr;
     auto end = GetTickCount64() + 8000;

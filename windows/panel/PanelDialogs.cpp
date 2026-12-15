@@ -52,8 +52,8 @@ void drawPrimaryPopoverButton(const DRAWITEMSTRUCT &d) {
 
     bool hot = (d.hwndItem == hotButton);
     bool pressed = (d.itemState & ODS_SELECTED) != 0;
-    COLORREF topC = pressed ? RGB(32, 96, 212) : hot ? RGB(48, 120, 242) : RGB(45, 117, 240);
-    COLORREF botC = pressed ? RGB(40, 106, 224) : hot ? RGB(66, 138, 252) : RGB(58, 130, 246);
+    COLORREF topC = pressed ? RGB(8, 145, 178) : hot ? RGB(34, 211, 238) : RGB(6, 182, 212);
+    COLORREF botC = pressed ? RGB(13, 148, 136) : hot ? RGB(52, 211, 153) : RGB(16, 185, 129);
     fillGradientButton(0.0f, 0.0f, float(bw), float(bh), pxf(8.0f), topC, botC, pressed ? 0.08f : 0.16f);
     drawText(getText(d.hwndItem), theme.fmtSemiBold.Get(), 0.0f, 0.0f, float(bw), float(bh), theme.accentText,
              DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -303,8 +303,8 @@ void drawVddButton(const DRAWITEMSTRUCT &d) {
     COLORREF fg = !enabled ? theme.muted : primary ? theme.accentText : theme.ink;
 
     if (primary && enabled) {
-        COLORREF topC = pressed ? RGB(32, 96, 212) : hot ? RGB(48, 120, 242) : RGB(45, 117, 240);
-        COLORREF botC = pressed ? RGB(40, 106, 224) : hot ? RGB(66, 138, 252) : RGB(58, 130, 246);
+        COLORREF topC = pressed ? RGB(8, 145, 178) : hot ? RGB(34, 211, 238) : RGB(6, 182, 212);
+        COLORREF botC = pressed ? RGB(13, 148, 136) : hot ? RGB(52, 211, 153) : RGB(16, 185, 129);
         fillGradientButton(0.0f, 0.0f, float(bw), float(bh), pxf(8.0f), topC, botC, pressed ? 0.08f : 0.16f);
     } else {
         COLORREF fill = !enabled ? theme.bg : pressed ? theme.tint : hot ? theme.btnHover : theme.bg;
