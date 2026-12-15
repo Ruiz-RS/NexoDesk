@@ -195,18 +195,22 @@ void drawText(const std::wstring &txt, IDWriteTextFormat *fmt, float x, float y,
 }
 
 void drawBrandIcon(float x, float y, float w, float h) {
-    fillGradientButton(x, y, w, h, pxf(10.0f), RGB(6, 182, 212), RGB(16, 185, 129));
+    fillGradientButton(x, y, w, h, pxf(10.0f), RGB(11, 15, 22), RGB(17, 24, 36));
     float cx = x + w * 0.5f, cy = y + h * 0.5f;
-    auto br = makeBrush(cAccentText);
+    auto cyan = makeBrush(RGB(34, 211, 238));
+    auto emerald = makeBrush(RGB(16, 185, 129));
+    auto spark = makeBrush(RGB(248, 250, 252));
     auto st = roundStroke();
-    float sw = std::max(1.6f, pxf(1.9f));
+    float sw = std::max(1.7f, pxf(2.0f));
     gRT->DrawRoundedRectangle(
-        D2D1::RoundedRect(D2D1::RectF(cx - pxf(9.0f), cy - pxf(7.2f), cx + pxf(9.0f), cy + pxf(4.5f)),
-                          pxf(2.0f), pxf(2.0f)),
-        br.Get(), sw, st.Get());
-    gRT->DrawLine(D2D1::Point2F(cx, cy + pxf(4.8f)), D2D1::Point2F(cx, cy + pxf(8.2f)), br.Get(), sw, st.Get());
-    gRT->DrawLine(D2D1::Point2F(cx - pxf(5.0f), cy + pxf(8.2f)), D2D1::Point2F(cx + pxf(5.0f), cy + pxf(8.2f)),
-                  br.Get(), sw, st.Get());
+        D2D1::RoundedRect(D2D1::RectF(cx - pxf(9.5f), cy - pxf(6.5f), cx + pxf(2.5f), cy + pxf(5.5f)),
+                          pxf(3.0f), pxf(3.0f)),
+        cyan.Get(), sw, st.Get());
+    gRT->DrawRoundedRectangle(
+        D2D1::RoundedRect(D2D1::RectF(cx - pxf(2.5f), cy - pxf(5.5f), cx + pxf(9.5f), cy + pxf(6.5f)),
+                          pxf(3.0f), pxf(3.0f)),
+        emerald.Get(), sw, st.Get());
+    gRT->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), pxf(2.4f), pxf(2.4f)), spark.Get());
 }
 
 void drawCheckbox(float x, float y, float size, bool checked, bool hot) {
