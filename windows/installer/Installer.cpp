@@ -596,8 +596,9 @@ void paintWindow() {
                          cMuted);
             }
         } else if (gState == State::Working) {
-            LONG phase = gSharedProg ? gSharedProg->phase : 0;
-            LONG pct = gSharedProg ? std::clamp<LONG>(gSharedProg->pct, 5, 100) : 65;
+            LONG phase = gSharedProg ? InterlockedCompareExchange(&gSharedProg->phase, 0, 0) : 0;
+            LONG rawPct = gSharedProg ? InterlockedCompareExchange(&gSharedProg->pct, 0, 0) : 65;
+            LONG pct = std::clamp<LONG>(rawPct, 5, 100);
             std::wstring msg;
             if (gMode == Mode::Uninstall) {
                 msg = T(i18n::Key::InstUninstalling);
