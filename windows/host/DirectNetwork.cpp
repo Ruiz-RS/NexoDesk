@@ -116,7 +116,7 @@ DirectConfig loadDirectConfig() {
     auto doc = settings::read();
     auto sub = doc["directNetwork"];
     if (!sub.isObject()) return cfg;
-    cfg.enabled = sub.boolean("enabled", false);
+    cfg.enabled = sub.boolean("enabled", true);
     int port = sub.i32("port", int(DirectConfig::kDefaultPort));
     cfg.port = isValidDirectPort(port) ? static_cast<uint16_t>(port) : DirectConfig::kDefaultPort;
     cfg.token = sub.str("token");

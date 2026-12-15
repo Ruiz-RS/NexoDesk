@@ -61,14 +61,14 @@ std::wstring getText(HWND h) {
 
 ShareTab loadShareTab() {
     if (panel::isIsolated())
-        return ShareTab::Tailscale;
+        return ShareTab::Direct;
     wchar_t buf[32]{};
     DWORD sz = sizeof buf;
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\NexoDesk", L"ShareTab", RRF_RT_REG_SZ, nullptr, buf, &sz) ==
             ERROR_SUCCESS &&
-        _wcsicmp(buf, L"direct") == 0)
-        return ShareTab::Direct;
-    return ShareTab::Tailscale;
+        _wcsicmp(buf, L"tailscale") == 0)
+        return ShareTab::Tailscale;
+    return ShareTab::Direct;
 }
 
 void saveShareTab(ShareTab tab) {
